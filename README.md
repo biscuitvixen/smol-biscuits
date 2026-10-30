@@ -89,6 +89,15 @@ Pre-compiled firmware is available in the [releases section](../../releases).
 
 The components on this board are small. Take your time.
 
+Leave the JST battery connector footprint (`J1`) empty. The battery is
+soldered straight to the board in step 6, and the connector sits over the
+square pass-through pads that join the XIAO's battery terminals to the
+PCB in step 4, so a fitted connector blocks the iron. The fabrication
+files in the release already leave it out of the assembly BOM. If you
+are set on using a connector anyway, do not add it to a PCBA order:
+hand-solder it yourself after step 5, once the pass-through joint is
+done and checked.
+
 1. Solder the sensor components onto the PCB. Leave the XIAO for now.
 2. Pre-tin the battery terminals on the XIAO and the matching footprint
    on the PCB.
