@@ -48,6 +48,21 @@ Print the flex link in TPU. Base plates should be PETG - they take real
 strain from the strap and PLA will eventually fail on you. The top cover
 and switch piece can be PLA or PETG, whichever you have to hand.
 
+The STLs are not tracked in the repository. Download
+`smol-biscuits-case-stls.7z` from the
+[latest release](../../releases/latest), which also carries
+`solder-jig.stl` for the assembly step below.
+
+| File                 | Part                          |
+| -------------------- | ----------------------------- |
+| `tracker_base.stl`   | PCB base plate                |
+| `tracker_case.stl`   | PCB top cover                 |
+| `switch.stl`         | Switch slider                 |
+| `battery_base.stl`   | Battery base plate            |
+| `battery_case.stl`   | Battery cover                 |
+| `battery_spacer.stl` | Spacer under the battery      |
+| `flex_link.stl`      | Flexible link between halves  |
+
 ## Firmware
 
 Firmware lives in [`firmware/`](./firmware) as a git submodule - a fork of
@@ -77,7 +92,8 @@ The components on this board are small. Take your time.
 1. Solder the sensor components onto the PCB. Leave the XIAO for now.
 2. Pre-tin the battery terminals on the XIAO and the matching footprint
    on the PCB.
-3. Use the solder jig to position the XIAO with battery terminals facing up.
+3. Use the [solder jig](../../releases/latest/download/solder-jig.stl) to
+   position the XIAO with battery terminals facing up.
 4. Apply flux, place the sensor PCB on top aligning the battery terminals,
    and heat through the square pass-through pads while pressing the boards
    flat. Let it cool fully before moving it.
