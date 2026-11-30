@@ -8,5 +8,5 @@
 	branch = xiao-smol-slimes
 [submodule "firmware/SlimeVR-Tracker-nRF-Receiver"]
 	path = firmware/SlimeVR-Tracker-nRF-Receiver
-	url = git@github.com-s:biscuitvixen/SlimeVR-Tracker-nRF-Receiver.git
-	branch = master
+	url = https://github.com/SlimeVR/SlimeVR-Tracker-nRF-Receiver.git
+	branch = main
