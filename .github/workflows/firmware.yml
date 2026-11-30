@@ -1,0 +1,163 @@
+# Builds the tracker and receiver firmware from the pinned submodules,
+# and on a release tag attaches them to a draft release.
+name: firmware
+
+on:
+  push:
+    branches: [main]
+    # Path filters are not evaluated for tag pushes, so every release
+    # tag builds.
+    tags: ["[0-9]*"]
+    paths:
+      - "firmware/**"
+      - ".gitmodules"
+      - ".github/workflows/firmware.yml"
+  pull_request:
+    paths:
+      - "firmware/**"
+      - ".gitmodules"
+      - ".github/workflows/firmware.yml"
+  workflow_dispatch: null
+
+permissions: {}
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      ZEPHYR_TOOLCHAIN_VARIANT: zephyr
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # The tracker submodule URL uses a local SSH host alias; read it
+      # over HTTPS instead. The PCB library submodule is not needed.
+      - name: Fetch firmware submodules
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com-s:"
+          git submodule update --init --recursive --depth 1 \
+              firmware/SlimeVR-Tracker-nRF \
+              firmware/SlimeVR-Tracker-nRF-Receiver
+
+      # One workspace serves both builds only while both manifests pin
+      # the same nRF Connect SDK; the receiver's manifest is otherwise
+      # never read.
+      - name: Check both firmwares pin the same SDK
+        run: |
+          sdk_rev() {
+              yq '.manifest.projects[] | select(.name == "sdk-nrf") | .revision' "$1"
+          }
+          tracker=$(sdk_rev firmware/SlimeVR-Tracker-nRF/west.yml)
+          receiver=$(sdk_rev firmware/SlimeVR-Tracker-nRF-Receiver/west.yml)
+          if [ "$tracker" != "$receiver" ]; then
+              echo "::error::tracker pins sdk-nrf $tracker, receiver pins $receiver"
+              exit 1
+          fi
+
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+              device-tree-compiler gperf ninja-build
+
+      # Zephyr SDK 0.17.0 is the toolchain nRF Connect SDK 3.1 is tested
+      # against. Only the ARM toolchain is fetched, and both archives are
+      # checked against the release's sha256.sum.
+      - name: Install Zephyr SDK
+        env:
+          SDK_VERSION: "0.17.0"
+          SDK_SHA256: 0514d2c684dfb5f6327374bfed0b3dcf727ff1500195d26b3730f98252fed095
+          ARM_SHA256: c3992a788a0896ecc87f7fb3a3be3f234ec0509220bd4e9dbd99b22edd55e97f
+        run: |
+          base="https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v$SDK_VERSION"
+          sdk="zephyr-sdk-${SDK_VERSION}_linux-x86_64_minimal.tar.xz"
+          arm="toolchain_linux-x86_64_arm-zephyr-eabi.tar.xz"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/$sdk"
+          curl -fsSLO "$base/$arm"
+          printf '%s  %s\n' "$SDK_SHA256" "$sdk" "$ARM_SHA256" "$arm" | sha256sum --check
+          tar xf "$sdk"
+          tar xf "$arm" -C "zephyr-sdk-$SDK_VERSION"
+          "zephyr-sdk-$SDK_VERSION/setup.sh" -c
+
+      # Ubuntu's system Python refuses pip installs, so west and the
+      # Zephyr build scripts live in a venv.
+      - name: Install west
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install west==1.5.0
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      # The tracker's manifest defines the workspace, and west places the
+      # SDK beside it in firmware/.
+      - name: Fetch nRF Connect SDK
+        working-directory: firmware
+        run: |
+          west init -l SlimeVR-Tracker-nRF
+          west update --narrow -o=--depth=1
+          west zephyr-export
+          pip install -r zephyr/scripts/requirements.txt
+
+      # The manifest follows an SDK branch rather than a tag, so the
+      # frozen manifest is the only record of what a release was built
+      # from.
+      - name: Record SDK revisions
+        working-directory: firmware
+        run: |
+          mkdir -p ../dist
+          west manifest --freeze > ../dist/west-manifest.yml
+
+      - name: Build tracker
+        working-directory: firmware
+        run: |
+          west build --pristine=always --board xiao_ble/nrf52840/sense \
+              --build-dir build/tracker SlimeVR-Tracker-nRF \
+              -- -DNCS_TOOLCHAIN_VERSION=NONE -DBOARD_ROOT="$PWD/SlimeVR-Tracker-nRF"
+          cp build/tracker/SlimeVR-Tracker-nRF/zephyr/zephyr.uf2 ../dist/firmware_tracker.uf2
+
+      - name: Build receiver
+        working-directory: firmware
+        run: |
+          west build --pristine=always --board holyiot_21017/nrf52840 \
+              --build-dir build/receiver SlimeVR-Tracker-nRF-Receiver \
+              -- -DNCS_TOOLCHAIN_VERSION=NONE -DBOARD_ROOT="$PWD/SlimeVR-Tracker-nRF-Receiver"
+          cp build/receiver/SlimeVR-Tracker-nRF-Receiver/zephyr/zephyr.hex ../dist/firmware_receiver.hex
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: firmware
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # create the draft release and upload to it
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: firmware
+          path: dist
+
+      # A re-run on the same tag replaces the files on the existing
+      # release instead of failing to create a second one.
+      - name: Attach to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+              gh release upload "$TAG" dist/* --clobber
+          else
+              gh release create "$TAG" dist/* --draft --verify-tag --title "$TAG"
+          fi
