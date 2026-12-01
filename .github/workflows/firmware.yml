@@ -105,12 +105,13 @@ jobs:
 
       # The manifest follows an SDK branch rather than a tag, so the
       # frozen manifest is the only record of what a release was built
-      # from.
+      # from. Projects in groups disabled by default are never cloned
+      # and have no revision to record.
       - name: Record SDK revisions
         working-directory: firmware
         run: |
           mkdir -p ../dist
-          west manifest --freeze > ../dist/west-manifest.yml
+          west manifest --freeze --active-only > ../dist/west-manifest.yml
 
       - name: Build tracker
         working-directory: firmware
