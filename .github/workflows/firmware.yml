@@ -37,11 +37,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # The tracker submodule URL uses a local SSH host alias; read it
-      # over HTTPS instead. The PCB library submodule is not needed.
+      # The PCB library submodule is not needed.
       - name: Fetch firmware submodules
         run: |
-          git config --global url."https://github.com/".insteadOf "git@github.com-s:"
           git submodule update --init --recursive --depth 1 \
               firmware/SlimeVR-Tracker-nRF \
               firmware/SlimeVR-Tracker-nRF-Receiver
