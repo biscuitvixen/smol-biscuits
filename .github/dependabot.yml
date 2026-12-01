@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # Submodules are left out: tracker and receiver must be bumped
+  # together to keep their radio protocol matched.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # A compromised release is usually caught and pulled within days.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
