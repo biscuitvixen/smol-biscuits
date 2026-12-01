@@ -116,7 +116,7 @@ jobs:
       - name: Build tracker
         working-directory: firmware
         run: |
-          west build --pristine=always --board xiao_ble/nrf52840/sense \
+          west build --pristine=always --board xiao_ble/nrf52840 \
               --build-dir build/tracker SlimeVR-Tracker-nRF \
               -- -DNCS_TOOLCHAIN_VERSION=NONE -DBOARD_ROOT="$PWD/SlimeVR-Tracker-nRF"
           cp build/tracker/SlimeVR-Tracker-nRF/zephyr/zephyr.uf2 ../dist/firmware_tracker.uf2
