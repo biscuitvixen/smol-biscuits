@@ -115,6 +115,10 @@ done and checked.
 
 **Tracker:**
 
+Production boards use the plain XIAO nRF52840; the prototypes used the
+Sense. Both take the same bootloader and firmware, so the steps below
+cover either.
+
 1. Connect via USB-C and double-tap the reset button. The device should
    appear as `XIAO-SENSE`.
 2. Copy `update-slimenrf_xiao_sense_bootloader-0.9.2-SlimeVR.7_nosd.uf2`
