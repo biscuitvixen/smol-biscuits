@@ -45,15 +45,15 @@ jobs:
               firmware/SlimeVR-Tracker-nRF-Receiver
 
       # One workspace serves both builds only while both manifests pin
-      # the same nRF Connect SDK; the receiver's manifest is otherwise
-      # never read.
+      # the same nRF Connect SDK repository and revision; the receiver's
+      # manifest is otherwise never read.
       - name: Check both firmwares pin the same SDK
         run: |
-          sdk_rev() {
-              yq '.manifest.projects[] | select(.name == "sdk-nrf") | .revision' "$1"
+          sdk_pin() {
+              yq '.manifest.projects[] | select(.name == "sdk-nrf") | .url + "@" + .revision' "$1"
           }
-          tracker=$(sdk_rev firmware/SlimeVR-Tracker-nRF/west.yml)
-          receiver=$(sdk_rev firmware/SlimeVR-Tracker-nRF-Receiver/west.yml)
+          tracker=$(sdk_pin firmware/SlimeVR-Tracker-nRF/west.yml)
+          receiver=$(sdk_pin firmware/SlimeVR-Tracker-nRF-Receiver/west.yml)
           if [ "$tracker" != "$receiver" ]; then
               echo "::error::tracker pins sdk-nrf $tracker, receiver pins $receiver"
               exit 1
